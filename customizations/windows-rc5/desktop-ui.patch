@@ -1,0 +1,233 @@
+diff --git a/dsh-duet/src/host/assets.mjs b/dsh-duet/src/host/assets.mjs
+--- a/dsh-duet/src/host/assets.mjs
++++ b/dsh-duet/src/host/assets.mjs
+@@ -42,5 +42,6 @@ export function publicAsset(pathname) {
+   const avatar = { '/duet/avatar/renderer.mjs':['renderer.mjs','text/javascript; charset=utf-8'],
+     '/duet/avatar/character.glb':['character.glb','model/gltf-binary'],
+-    '/duet/avatar/portrait.png':['portrait.png','image/png'] }[pathname]
++    '/duet/avatar/portrait.png':['portrait.png','image/png'],
++    '/duet/avatar/sidebar-miku-local-89916c60.jpg':['sidebar-miku-local-89916c60.jpg','image/jpeg'] }[pathname]
+   if (avatar) return {url:new URL(`../../assets/avatar/${avatar[0]}`,import.meta.url),contentType:avatar[1],
+     cacheControl:avatar[0].endsWith('.mjs')?'no-store':'private, max-age=3600'}
+diff --git a/dsh-duet/src/client/entry.js b/dsh-duet/src/client/entry.js
+--- a/dsh-duet/src/client/entry.js
++++ b/dsh-duet/src/client/entry.js
+@@ -230,5 +230,5 @@ window.__ModuleLoader__.load({
+         let active = true
+         let dispose
+-        import('/duet/assets/client/browser.mjs?v=0.3.4').then(module => {
++        import('/duet/assets/client/browser.mjs?v=0.3.4-cover-2').then(module => {
+           if (active) dispose = module.mountDuet(ctx)
+         }).catch(error => {
+diff --git a/dsh-duet/src/client/controls-layout.mjs b/dsh-duet/src/client/controls-layout.mjs
+--- a/dsh-duet/src/client/controls-layout.mjs
++++ b/dsh-duet/src/client/controls-layout.mjs
+@@ -1,4 +1,4 @@
+ /** A compact launcher; its top-layer flyout consumes no host footer space. */
+-export function mountControlsLayout(controls) {
++export function mountControlsLayout(controls, { coverUrl, credit } = {}) {
+   const parent = controls.parentElement
+   const hostCompact = parent.getAttribute('data-duet-compact-host')
+@@ -55,5 +55,5 @@ export function mountControlsLayout(controls) {
+   const open = () => {
+     clearTimeout(timer)
+-    if (!compact || disposed || !controls.isConnected) return
++    if (!compact || disposed || !controls.isConnected || (cover && !cover.expanded)) return
+     if (!opened) {
+       actions.hidden = false; actions.showPopover(); opened = true
+@@ -134,4 +134,9 @@ export function mountControlsLayout(controls) {
+   })
+   listen(window, 'resize', position); listen(window, 'scroll', position, true)
++  const cover = coverUrl ? mountCover(controls, { coverUrl, credit, onChange(expanded) {
++    if (!expanded) { close(); return }
++    update(); open()
++    if (compact) actions.querySelector('button,a')?.focus()
++  } }) : null
+   const observer = new ResizeObserver(update)
+   for (const node of ancestors) observer.observe(node)
+@@ -139,4 +144,5 @@ export function mountControlsLayout(controls) {
+   return () => {
+     close(); disposed = true; observer.disconnect()
++    cover?.dispose()
+     for (const stop of listeners) stop()
+     if (label) label.textContent = labelText
+@@ -150,2 +156,63 @@ export function mountControlsLayout(controls) {
+   }
+ }
++
++function mountCover(controls, { coverUrl, credit, onChange }) {
++  const parent = controls.parentElement
++  const previousHidden = controls.hidden
++  const button = document.createElement('button')
++  const image = document.createElement('img')
++  const caption = document.createElement('span')
++  const style = document.createElement('style')
++  let expanded = false
++
++  button.type = 'button'
++  button.dataset.duetCover = ''
++  button.setAttribute('aria-controls', controls.id)
++  image.src = coverUrl
++  image.alt = ''
++  image.decoding = 'async'
++  caption.textContent = '收起 DUET'
++  style.textContent = [
++    '#dsh-duet-controls[hidden],[data-duet-cover][hidden]{display:none!important}',
++    '[data-duet-cover]{display:flex;align-items:center;justify-content:center;width:calc(100% - 16px);min-width:0;margin:4px 8px;padding:0;overflow:hidden;border:1px solid #2ca99c55;border-radius:10px;background:#e8f6f3;color:#193c3b;cursor:pointer}',
++    '[data-duet-cover] img{display:block;width:100%;height:auto;aspect-ratio:2.55;min-height:31px;max-height:94px;object-fit:cover;object-position:50% 34%;transform:scale(1.14);transform-origin:50% 43%;filter:contrast(1.06)}',
++    '[data-duet-cover][aria-expanded=true]{padding:3px 8px;background:transparent;color:inherit;border-color:transparent;text-align:left}',
++    '[data-duet-cover][aria-expanded=false] span,[data-duet-cover][aria-expanded=true] img{display:none}',
++    '[data-duet-cover]:focus-visible{outline:2px solid #238f87;outline-offset:2px}',
++  ].join('\n')
++  const sync = () => {
++    const label = expanded ? '收起 DUET' : '展开 DUET 控件'
++    button.setAttribute('aria-expanded', String(expanded))
++    button.setAttribute('aria-label', label)
++    button.title = !expanded && credit ? label + ' · ' + credit : label
++    controls.hidden = !expanded
++  }
++  const toggle = () => {
++    expanded = !expanded
++    sync()
++    onChange(expanded)
++  }
++  const restoreIfImageFails = () => {
++    button.hidden = true
++    if (expanded) return
++    expanded = true
++    sync()
++    onChange(true)
++  }
++  button.addEventListener('click', toggle)
++  image.addEventListener('error', restoreIfImageFails)
++  button.append(image, caption)
++  parent.insertBefore(style, controls)
++  parent.insertBefore(button, controls)
++  sync()
++  return {
++    get expanded() { return expanded },
++    dispose() {
++      button.removeEventListener('click', toggle)
++      image.removeEventListener('error', restoreIfImageFails)
++      button.remove()
++      style.remove()
++      controls.hidden = previousHidden
++    },
++  }
++}
+diff --git a/dsh-duet/src/client/browser.mjs b/dsh-duet/src/client/browser.mjs
+--- a/dsh-duet/src/client/browser.mjs
++++ b/dsh-duet/src/client/browser.mjs
+@@ -12,5 +12,5 @@ import { bindDuetShortcuts } from './shortcuts.mjs?v=0.3.4'
+ import { nativeInteractions } from './interactions.mjs?v=0.3.4'
+ import { mountConnectionHint } from './connection-hint.mjs?v=0.3.4'
+-import { mountControlsLayout } from './controls-layout.mjs?v=0.3.4'
++import { mountControlsLayout } from './controls-layout.mjs?v=0.3.4-cover-2'
+ import { mountNotice } from './notice.mjs?v=0.3.4'
+ import { browserSessionCatalog, sessionCreationPayload } from './workspaces.mjs?v=0.3.4'
+@@ -494,5 +494,7 @@ export function mountDuet(ctx) {
+     controls.append(settings)
+     stopControlsLayout?.()
+-    stopControlsLayout = mountControlsLayout(controls)
++    stopControlsLayout = mountControlsLayout(controls, {
++      coverUrl: '/duet/avatar/sidebar-miku-local-89916c60.jpg',
++    })
+     connectionHint?.dispose()
+     connectionHint = mountConnectionHint(controls,{onShown:hint=>reportHintShown?.(hint),onSettings:()=>settings.click()})
+diff --git a/dsh-plugin-miku-theme/src/theme.css b/dsh-plugin-miku-theme/src/theme.css
+--- a/dsh-plugin-miku-theme/src/theme.css
++++ b/dsh-plugin-miku-theme/src/theme.css
+@@ -176,2 +176,7 @@ body[data-dsh-ekko-miku][data-ds-dark-theme] [data-slot='conversation.composer']
+ @media(max-height:650px) and (max-width:640px){.miku-welcome-brand{min-height:52px;}.miku-card-copy{font-size:10px;}.miku-prompt-card{padding:4px 6px;gap:5px;}.miku-card-medallion{width:23px;height:23px;}.miku-welcome-heading{top:14%;max-width:150px;width:45%;}.miku-welcome-heading h1{font-size:20px;}.miku-welcome-heading p{display:none;}.miku-stage-exclusive{display:none;}}
+ @media(prefers-reduced-motion:reduce){.miku-stage,.miku-prompt-card,.miku-polaroid,.miku-polaroid-close,body[data-dsh-ekko-miku] [data-composer-card]{transition:none;}.miku-prompt-card:hover,.miku-polaroid:hover{transform:none;}}
++
++/* Local artwork layer for the workspace sidebar. */
++body[data-dsh-ekko-miku]:not([data-miku-artwork='false']) [data-slot='sidebar'] > div:not([class*='_collapsed']):has([data-slot='sidebar.workspaces']){position:relative;isolation:isolate;}
++body[data-dsh-ekko-miku]:not([data-miku-artwork='false']) [data-slot='sidebar'] > div:not([class*='_collapsed']):has([data-slot='sidebar.workspaces'])::before{content:'';position:absolute;top:20%;inset-inline:0;height:min(72%,540px);z-index:-1;pointer-events:none;background:url('__ASSET_sidebar-artwork__') center 24% / cover no-repeat;opacity:.29;mask-image:radial-gradient(ellipse 78% 62% at 45% 43%,#000 30%,transparent 90%);}
++body[data-dsh-ekko-miku][data-ds-dark-theme]:not([data-miku-artwork='false']) [data-slot='sidebar'] > div:not([class*='_collapsed']):has([data-slot='sidebar.workspaces'])::before{opacity:.22;}
+diff --git a/dsh-plugin-miku-theme/assets/manifest.json b/dsh-plugin-miku-theme/assets/manifest.json
+--- a/dsh-plugin-miku-theme/assets/manifest.json
++++ b/dsh-plugin-miku-theme/assets/manifest.json
+@@ -29,4 +29,5 @@
+   "sidebar-shirt": "b0bc71aef26fa5c496558d5133130844236013e9c405f8e0ec5767b76c7cf654.svg",
+   "sidebar-heart": "709152d65bfcbc86d6990e05857745e252ad5a8204170a04c97a62effbd43e6c.svg",
+-  "sidebar-planet": "67f27c6310c51b227920f13d71e14e866d2ee8c6ccf0a6eec66451ac6423fe3d.svg"
++  "sidebar-planet": "67f27c6310c51b227920f13d71e14e866d2ee8c6ccf0a6eec66451ac6423fe3d.svg",
++  "sidebar-artwork": "54cf4c76d71760f7a2f7410f03e8d280b41377dc534e01a02df421a4dd363e66.png"
+ }
+diff --git a/dsh-scope-manager/lib/client.js b/dsh-scope-manager/lib/client.js
+--- a/dsh-scope-manager/lib/client.js
++++ b/dsh-scope-manager/lib/client.js
+@@ -6,5 +6,5 @@
+ //
+ // 侧边栏占**两个槽**，而且 id 必须一样：
+-//   · sidebar.panellist —— 左栏那一行图标（list 槽）
++//   · sidebar.footer.action —— 左栏底部的快捷入口（list 槽）
+ //   · main              —— 中间那一页（keyed 槽，key = 同一个 id）
+ // 只注册 'sidebar' 槽本身会**整体替换左栏**（那是被别的包占着的 single 槽），别碰。
+@@ -1247,5 +1247,5 @@ window.__ModuleLoader__.load({
+                     }, `${currentId === r.id ? '● ' : ''}${r.title || '（未命名会话）'}`,
+                         // 没标题 / 标题只是目录名时整列看起来一模一样，补一小截 id 才分得清。
+-                        !r.title || r.title === (r.cwd.split('/').filter(Boolean).pop() ?? '')
++                        !r.title || r.title === (r.cwd.split(/[\\/]/).filter(Boolean).pop() ?? '')
+                             ? React.createElement('span', { style: { ...S.muted, marginLeft: 6, fontSize: 11 } },
+                                 `#${r.id.slice(-6)}`)
+@@ -6062,9 +6062,20 @@ window.__ModuleLoader__.load({
+ 
+         // ——————————————————— 侧栏图标 ———————————————————
+-        function PanelIcon() {
+-            return React.createElement('span', {
+-                title: '功能管理和预设',
+-                style: { fontSize: 15, lineHeight: 1, opacity: 0.85 },
+-            }, '◧')
++        function ScopeSidebarButton({ wide, toggle }) {
++            const label = '功能管理和预设'
++            return React.createElement('button', {
++                type: 'button',
++                'aria-label': label,
++                title: label + ' · 点击打开或关闭',
++                onClick: toggle,
++                style: {
++                    display: 'flex', alignItems: 'center', justifyContent: wide ? 'flex-start' : 'center',
++                    gap: 8, width: wide ? '100%' : 32, minHeight: 30, padding: wide ? '0 8px' : 0,
++                    background: 'transparent', color: 'inherit', border: 0,
++                    borderRadius: 'var(--dsw-radius-sm)', cursor: 'pointer', font: 'inherit',
++                },
++            },
++                React.createElement('span', { 'aria-hidden': true, style: { fontSize: 15 } }, '◧'),
++                wide ? label : null)
+         }
+ 
+@@ -6637,13 +6648,27 @@ window.__ModuleLoader__.load({
+                 return
+             }
+-            // 两个槽同一个 id：左栏那行点了才有地方去。
+             slots.inject('main', function () {
+                 return slots.register({ name: 'main', key: PANEL_ID }, ScopeManagerPage)
+             })
+-            slots.inject('sidebar.panellist', function () {
++            ctx.inject(['slots', 'layout'], function (scope) {
++                return scope.slots.inject('sidebar.footer.action', function () {
++                    return scope.slots.register({
++                        name: 'sidebar.footer.action', id: PANEL_ID, order: 20,
++                        inject: function () {
++                            return { toggle: function () {
++                                const active = scope.layout.panelInfo.getSnapshot().activePanelId === PANEL_ID
++                                scope.layout.selectPanel(active ? null : PANEL_ID)
++                            } }
++                        },
++                    }, ScopeSidebarButton)
++                })
++            })
++
++            // Settings remains a second entry point when global panels are hidden.
++            slots.inject('settings.section', function () {
+                 return slots.register({
+-                    name: 'sidebar.panellist', id: PANEL_ID, order: 20,
+-                    label: function () { return '功能管理和预设' }, locale: NS,
+-                }, PanelIcon)
++                    name: 'settings.section', id: PANEL_ID, order: 35,
++                    label: function () { return '功能管理和预设' },
++                }, ScopeManagerPage)
+             })
+ 
