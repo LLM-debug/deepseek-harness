@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-scope-manager
+      name: dsh-scope-manager
+      disabled: false
