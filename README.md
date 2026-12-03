@@ -1,83 +1,49 @@
-# DeepSeek Harness
+# DeepSeek Harness 定制桌面版
 
-English | [中文](README.zh.md)
+面向中文用户的 Windows 便携版。内置初音工作区主题、DUET 插画入口和作用域管家。解压后即可启动桌面程序。
 
-## Customized Windows desktop download
+**[下载 Windows x64 便携版](https://github.com/LLM-debug/deepseek-harness/releases/download/v0.2.2-rc.5-personal.2/DeepSeek-Harness-0.2.2-rc.5-Personal.2-win-x64.zip)** · Personal.2 · 约 739 MB · [查看发行说明](https://github.com/LLM-debug/deepseek-harness/releases/tag/v0.2.2-rc.5-personal.2)
 
-**Personal.2 · Windows x64** · [Download ZIP](https://github.com/LLM-debug/deepseek-harness/releases/download/v0.2.2-rc.5-personal.2/DeepSeek-Harness-0.2.2-rc.5-Personal.2-win-x64.zip) · [Release notes](https://github.com/LLM-debug/deepseek-harness/releases/tag/v0.2.2-rc.5-personal.2)
+[English](README.en.md) · [上游中文文档与开发说明](README.zh.md)
 
-Extract the ZIP and open `Start DeepSeek Harness.cmd`.
+## 第一次使用
 
-DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
+1. 下载 Windows ZIP，解压到一个单独的文件夹。
+2. 打开解压后的文件夹，双击 `Start DeepSeek Harness.cmd`。
+3. 进入 **工作区**，点击 **新会话**。如果输入框还显示「请选择模型」，先选择模型，再按界面提示完成登录或配置。
+4. 发一条简单消息，确认模型能回复后，再开始正式使用。
 
-It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
+便携版的应用数据保存在解压目录的 `Data` 文件夹中。直接从这个目录的启动脚本进入，便能继续使用这份配置。
 
-Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
+## 定制功能怎么用
 
-## Developer preview
+| 你想做什么 | 从哪里操作 |
+| --- | --- |
+| 查看初音工作区主题 | 进入工作区，左栏会显示人物背景。 |
+| 展开 DUET 语音控件 | 单击左下角的初音插画。用完点「收起 DUET」，就会回到插画。语音交互与播报见 [DUET 使用说明](https://github.com/YuMS/dsh-duet#使用)。 |
+| 打开「功能管理和预设」 | 点左侧栏底部、**设置**上方的入口。同一个入口再点一次即可收起。也可以从 **设置 → 功能管理和预设** 进入。 |
+| 为一个工作区或会话设定功能 | 在「功能管理和预设」打开 **作用域**，按目标选择全局、工作区或当前会话，再调整需要的项目。第一次可以先在一条测试会话里试。 |
+| 保存一套常用组合 | 打开 **预设** 页创建或选择预设，再保存。角色卡、插件、MCP 和技能各有独立页签。 |
 
-DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
+## 插件怎么恢复
 
-Review the [safety notice](SAFETY.md) before running the project.
+压缩包已包含打包时启用的 15 个插件。另有 6 个可选插件的版本和安装来源记录在包内的 `恢复可选插件.md`。需要时，把其中的提示词交给 DeepSeek Harness，它可以按清单逐项恢复。[在线查看恢复提示词](https://github.com/LLM-debug/deepseek-harness/blob/custom/windows-0.2.2-rc.5/customizations/windows-rc5/restore-optional-plugins.md)
 
-## Run
+## 常见问题
 
-### Run from `npm`
+**GitHub 页面上有好几个 ZIP，我应该选哪个？**  
+点上方的 **下载 Windows x64 便携版**。它是带启动脚本的桌面包。GitHub 另外列出的 `Source code (zip)` 是源码归档。
 
-Install `Node.js`, then run:
+**旧对话和登录状态会跟过来吗？**  
+这个包附带预设和工作区设置。原本的对话、登录状态和 API 密钥未随包提供。首次使用时，按界面提示重新登录或配置模型。
 
-```sh
-npx @deepseek-ai/dsh web
-```
+**Windows 保存预设时报 `ENOENT`，怎么办？**  
+确认已下载并打开 **Personal.2**。这个版本修复了旧版的 Windows 预设保存路径。旧版本作为历史发行保留。
 
-The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser for a local launch. An SSH launch only prints the host URL because the SSH client or editor owns the local forwarded address. Pass `--no-open` to run the server without opening a browser. See [Web UI guide](docs/user/guide/index.md).
+## 版本与源码
 
-### Run from source
+Personal.2 基于 DeepSeek Harness `0.2.2-rc.5`。已经验证独立桌面启动、初音主题、DUET 封面和作用域管家入口。登录后的模型调用尚未验证。
 
-To run from a repository checkout:
-
-```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
-pnpm install
-pnpm run build
-pnpm dsh web
-```
-
-`pnpm run build` prepares the repository artifacts. `pnpm dsh web` uses those built artifacts without rebuilding.
-
-## Community and support
-
-- Submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
-- Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
-- Join <a href="https://discord.gg/4MrtZUhpxg">DeepSeek Harness Discord community</a>.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Development
-
-Start with the [development guide](docs/development.md) and [architecture documentation](docs/architecture.md).
-
-`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table.
-
-For agents, follow [AGENTS.md](AGENTS.md).
-
-## Citation
-
-```bibtex
-@misc{deepseek-harness2026,
-  title={DeepSeek Harness: Everything is a Plugin},
-  author={DeepSeek-AI},
-  year={2026},
-  publisher={GitHub},
-  howpublished={\url{https://github.com/deepseek-ai/deepseek-harness}},
-}
-```
-
-## License
-
-[MIT](LICENSE)
-
-Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- [定制补丁与说明](https://github.com/LLM-debug/deepseek-harness/tree/custom/windows-0.2.2-rc.5/customizations/windows-rc5)
+- [DeepSeek Harness 上游项目](https://github.com/deepseek-ai/deepseek-harness)
+- [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
