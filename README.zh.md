@@ -1,6 +1,6 @@
 # DeepSeek Harness
 
-[English](README.md) | 中文
+[定制桌面版使用手册](README.md) | [English](README.en.md) | 上游中文文档
 
 ## 定制版下载
 
