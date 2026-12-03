@@ -2,6 +2,12 @@
 
 [English](README.md) | 中文
 
+## 定制版下载
+
+**Personal.2 · Windows x64** · [下载 ZIP](https://github.com/LLM-debug/deepseek-harness/releases/download/v0.2.2-rc.5-personal.2/DeepSeek-Harness-0.2.2-rc.5-Personal.2-win-x64.zip) · [发行说明](https://github.com/LLM-debug/deepseek-harness/releases/tag/v0.2.2-rc.5-personal.2)
+
+解压后双击 `Start DeepSeek Harness.cmd`。
+
 DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的开源 agent harness（智能体框架）。
 
 它构建于**一切皆插件**的架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512)。
