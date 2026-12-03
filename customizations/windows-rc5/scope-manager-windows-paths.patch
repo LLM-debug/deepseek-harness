@@ -1,0 +1,228 @@
+diff --git a/dsh-scope-manager/lib/atomic.js b/dsh-scope-manager/lib/atomic.js
+--- a/dsh-scope-manager/lib/atomic.js
++++ b/dsh-scope-manager/lib/atomic.js
+@@ -2,5 +2,5 @@
+ // rename 跨卷会 EXDEV，同目录不会；写坏了的半截文件由 rename 一次性换掉。
+ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+-import { dirname, join } from 'node:path';
++import { basename, dirname, join } from 'node:path';
+ import { randomUUID } from 'node:crypto';
+ 
+@@ -12,5 +12,5 @@ import { randomUUID } from 'node:crypto';
+ export async function writeAtomic(file, text) {
+     await mkdir(dirname(file), { recursive: true });
+-    const tmp = join(dirname(file), `.${file.split('/').pop()}.${randomUUID().slice(0, 8)}.tmp`);
++    const tmp = join(dirname(file), `.${basename(file)}.${randomUUID().slice(0, 8)}.tmp`);
+     try {
+         await writeFile(tmp, text, 'utf8');
+diff --git a/dsh-scope-manager/lib/skills.js b/dsh-scope-manager/lib/skills.js
+--- a/dsh-scope-manager/lib/skills.js
++++ b/dsh-scope-manager/lib/skills.js
+@@ -13,5 +13,5 @@
+ //   所以「停用某个技能」这个语义本插件不自己造，只提供名单（allow/deny）供场景与作用域使用。
+ import { readFile, rename, rm, stat, writeFile, mkdir } from 'node:fs/promises';
+-import { dirname, join } from 'node:path';
++import { basename, dirname, join } from 'node:path';
+ import { randomUUID } from 'node:crypto';
+ 
+@@ -179,16 +179,14 @@ export function skillOrigin(skill) {
+  */
+ export function packageNameOf(file) {
+-    const at = String(file ?? '').lastIndexOf('/node_modules/');
+-    if (at < 0) {
+-        return '';
+-    }
+-    const parts = String(file ?? '').slice(at + '/node_modules/'.length).split('/');
+-    const first = parts[0] ?? '';
++    // 按路径段切，不假设分隔符：Windows 上路径是 C:\...\node_modules\foo。
++    const parts = String(file ?? '').split(/[\\/]/);
++    const at = parts.lastIndexOf('node_modules');
++    const first = at >= 0 ? parts[at + 1] ?? '' : '';
+     if (!first) {
+         return '';
+     }
+     // `@scope/name` 要连上第二段；`@scope` 后面什么都没有时退回第一段。
+-    if (first.startsWith('@') && parts[1]) {
+-        return `${first}/${parts[1]}`;
++    if (first.startsWith('@') && parts[at + 2]) {
++        return `${first}/${parts[at + 2]}`;
+     }
+     return first;
+@@ -427,5 +425,5 @@ export async function writeSkillFile(skills, name, content, options = {}) {
+         backup = undefined;
+     }
+-    const tmp = join(dirname(file), `.${file.split('/').pop()}.${randomUUID().slice(0, 8)}.tmp`);
++    const tmp = join(dirname(file), `.${basename(file)}.${randomUUID().slice(0, 8)}.tmp`);
+     try {
+         await writeFile(tmp, String(content ?? ''), 'utf8');
+diff --git a/dsh-scope-manager/lib/plugin-manifest.js b/dsh-scope-manager/lib/plugin-manifest.js
+--- a/dsh-scope-manager/lib/plugin-manifest.js
++++ b/dsh-scope-manager/lib/plugin-manifest.js
+@@ -15,5 +15,5 @@
+ // 那个常量就是索引。找不到声明的包就跳过，绝不瞎试路径。
+ import { readFile } from 'node:fs/promises';
+-import { join } from 'node:path';
++import { basename, join } from 'node:path';
+ 
+ /**
+@@ -99,5 +99,5 @@ export async function fetchPluginManifests(pluginDirs, options = {}) {
+     const routes = new Map();
+     for (const dir of pluginDirs) {
+-        const pkgName = dir.split('/').pop();
++        const pkgName = basename(dir);
+         const path = await findManifestPathInDir(dir);
+         if (!path) {
+diff --git a/dsh-scope-manager/lib/section-source.js b/dsh-scope-manager/lib/section-source.js
+--- a/dsh-scope-manager/lib/section-source.js
++++ b/dsh-scope-manager/lib/section-source.js
+@@ -19,5 +19,5 @@
+ //   - 扫一次结果就落盘（挂在 sections.json 的条目上），之后不重复扫。
+ import { readdir, readFile, stat } from 'node:fs/promises';
+-import { join, relative } from 'node:path';
++import { dirname, join, relative } from 'node:path';
+ import { resolveDshHome } from './paths.js';
+ import { systemSectionOwner } from './system-sections.js';
+@@ -146,5 +146,14 @@ async function listCandidatePackages() {
+         '/usr/local/lib/node_modules/@deepseek-ai',
+     ];
++    const installDir = process.env.DSH_INSTALL_DIR;
++    if (installDir) {
++        installs.push(join(installDir, 'node_modules', '@deepseek-ai'));
++        installs.push(dirname(installDir));
++    }
++    const execDir = dirname(process.execPath);
+     installs.push(join(process.execPath, '..', '..', 'lib', 'node_modules', '@deepseek-ai'));
++    installs.push(join(execDir, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai'));
++    installs.push(join(execDir, 'resources', 'app.asar.unpacked', 'dsh', 'node_modules', '@deepseek-ai'));
++    installs.push(join(execDir, '..', 'Resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai'));
+     for (const base of installs) {
+         let entries = [];
+diff --git a/dsh-scope-manager/lib/tool-owner.js b/dsh-scope-manager/lib/tool-owner.js
+--- a/dsh-scope-manager/lib/tool-owner.js
++++ b/dsh-scope-manager/lib/tool-owner.js
+@@ -28,5 +28,5 @@
+ //      静态扫源码永远认不出。
+ import { readdir, readFile, stat } from 'node:fs/promises';
+-import { dirname, join } from 'node:path';
++import { basename, dirname, join } from 'node:path';
+ import { resolveDshHome } from './paths.js';
+ import { OFFICIAL_TOOL_OWNERS } from './official-tools.js';
+@@ -35,4 +35,9 @@ import { freshProbeTools } from './probe-cache.js';
+ import { readScanCache, writeScanCache, dropScanCache } from './scan-cache.js';
+ 
++/** Windows 上路径用反斜杠：做字符串判断前先统一成 `/`。 */
++function toSlash(p) {
++    return String(p).replace(/\\/g, '/');
++}
++
+ export const CATEGORY_SYSTEM = 'system';
+ export const CATEGORY_PLUGIN = 'plugin';
+@@ -183,5 +188,5 @@ async function readDeclaredTools(dirs) {
+     const out = new Map();
+     for (const dir of dirs) {
+-        const pkgName = dir.split('/').pop();
++        const pkgName = basename(dir);
+         let raw;
+         try {
+@@ -352,13 +357,16 @@ async function listPackageSourceFiles(dir) {
+         ];
+         const root = await listJsFiles(dir, 0);
+-        const filtered = all.filter((f) => !f.includes('/runtime/')
+-            && !f.includes('/dist/')
+-            && !f.includes('/build/')
+-            && !f.includes('/out/')
+-            && !f.includes('/coverage/')
+-            && !f.includes('/esm/')
+-            && !f.includes('/cjs/'));
++        const filtered = all.filter((f) => {
++            const p = toSlash(f);
++            return !p.includes('/runtime/')
++                && !p.includes('/dist/')
++                && !p.includes('/build/')
++                && !p.includes('/out/')
++                && !p.includes('/coverage/')
++                && !p.includes('/esm/')
++                && !p.includes('/cjs/');
++        });
+         return [...new Set([...filtered, ...root.filter((f) => {
+-            const rel = f.slice(dir.length + 1);
++            const rel = toSlash(f.slice(dir.length + 1));
+             const head = rel.split('/')[0];
+             return !BUILD_DIRS.has(head) && !rel.includes('/lib/') && !rel.includes('/dsh/') && !rel.includes('/src/');
+@@ -377,5 +385,5 @@ async function listPackageSourceFiles(dir) {
+         }
+         // 入口所在目录下的子目录（contracts/、adapters/…），同样排除编译产物
+-        const rel = siblingDir.slice(dir.length + 1);
++        const rel = toSlash(siblingDir.slice(dir.length + 1));
+         const head = rel.split('/')[0];
+         if (!BUILD_DIRS.has(head)) {
+@@ -765,4 +773,6 @@ async function listOfficialToolPackageDirs() {
+     if (installDir) {
+         roots.push(join(installDir, 'node_modules', '@deepseek-ai'));
++        // DSH_INSTALL_DIR 指向本体包（<root>/@deepseek-ai/dsh）时，官方包就在它旁边。
++        roots.push(dirname(installDir));
+     }
+     // /usr/local/bin/node -> /usr/local/lib/node_modules/@deepseek-ai
+@@ -770,4 +780,8 @@ async function listOfficialToolPackageDirs() {
+     roots.push(join(dirname(execDir), 'lib', 'node_modules', '@deepseek-ai'));
+     roots.push(join(execDir, 'node_modules', '@deepseek-ai'));
++    // Electron 安装包：<install>/resources/app.asar/dsh/node_modules/@deepseek-ai
++    roots.push(join(execDir, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai'));
++    roots.push(join(execDir, 'resources', 'app.asar.unpacked', 'dsh', 'node_modules', '@deepseek-ai'));
++    roots.push(join(execDir, '..', 'Resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai'));
+     for (const root of roots) {
+         if (!await exists(root)) {
+@@ -997,5 +1011,5 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+         const collect = async (dirs, map, alsoQuoted = false) => {
+             for (const dir of dirs) {
+-                const pkgName = dir.split('/').pop();
++                const pkgName = basename(dir);
+                 // 按入口定位该扫哪些文件：main/exports 指向的那一份 + 它同目录的兄弟。
+                 // 找不到入口时退回按目录扫，但编译产物目录（runtime/dist/…）一律排除 ——
+@@ -1118,5 +1132,5 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+         const stemOwners = new Map();
+         for (const dir of pluginDirs) {
+-            const pkgName = dir.split('/').pop();
++            const pkgName = basename(dir);
+             const stems = new Set();
+             const bare = pkgName.replace(/^dsh-/, '').replace(/-/g, '_');
+@@ -1151,5 +1165,5 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+         const officialByPackage = new Map();
+         for (const dir of officialDirs) {
+-            const pkgName = dir.split('/').pop();
++            const pkgName = basename(dir);
+             if (!pkgName.startsWith('dsh-tool-')) {
+                 continue;
+@@ -1176,5 +1190,5 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+         const packages = new Map();
+         const addPackage = async (dir, official) => {
+-            const key = dir.split('/').pop();
++            const key = basename(dir);
+             if (!key || packages.has(key)) {
+                 return;
+@@ -1191,5 +1205,5 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+         };
+         for (const dir of officialDirs) {
+-            if (needed.has(dir.split('/').pop())) {
++            if (needed.has(basename(dir))) {
+                 await addPackage(dir, true);
+             }
+@@ -1275,5 +1289,5 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+                     sig = 'missing';
+                 }
+-                parts.push(`p:${dir.split('/').pop()}=${sig}`);
++                parts.push(`p:${basename(dir)}=${sig}`);
+             }
+         }
+@@ -1289,7 +1303,11 @@ export function createToolScanner(ttlMs = 30_000, runtimeToolNames = null, readP
+             if (installDir) {
+                 roots.push(join(installDir, 'node_modules', '@deepseek-ai'));
++                roots.push(dirname(installDir));
+             }
+             roots.push(join(dirname(execDir), 'lib', 'node_modules', '@deepseek-ai'));
+             roots.push(join(execDir, 'node_modules', '@deepseek-ai'));
++            roots.push(join(execDir, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai'));
++            roots.push(join(execDir, 'resources', 'app.asar.unpacked', 'dsh', 'node_modules', '@deepseek-ai'));
++            roots.push(join(execDir, '..', 'Resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai'));
+             for (const root of roots) {
+                 try {
