@@ -1,0 +1,51 @@
+diff --git a/src/theme.css b/src/theme.css
+--- a/src/theme.css
++++ b/src/theme.css
+@@ -100,5 +100,7 @@ body[data-dsh-ekko-miku] [data-slot='conversation.composer'] [data-composer-card
+ .miku-photo-switch img{width:15px;height:15px;}
+ .miku-photo-switch[aria-pressed='true']{border-color:var(--miku-edge);background:var(--miku-paper);color:var(--miku-accent);}
+-.miku-chat-figure{position:absolute;z-index:-1;pointer-events:none;right:1%;bottom:160px;height:min(70%,700px);width:min(50%,560px);object-fit:contain;object-position:right bottom;opacity:var(--miku-companion-opacity,.12);mask-image:radial-gradient(ellipse 85% 70% at 70% 55%,#000 35%,transparent 83%);}
++.miku-chat-figure{position:absolute;z-index:-1;pointer-events:none;right:1%;bottom:160px;height:min(70%,700px);width:min(50%,560px);object-fit:contain;object-position:right bottom;opacity:clamp(.14,calc(var(--miku-companion-opacity,.12) + .14),.36);mask-image:radial-gradient(ellipse 85% 70% at 70% 55%,#000 45%,transparent 88%);}
++.miku-chat-figure.miku-chat-figure-left{left:4%;right:auto;width:min(43%,490px);object-position:left bottom;mask-image:linear-gradient(180deg,#000,#000 59%,#000a 78%,transparent 100%);}
++@media(max-width:640px){[data-miku-center]:has(>.miku-chat-figure-left)>.miku-chat-figure{width:46%;}[data-miku-center]>.miku-chat-figure.miku-chat-figure-left{left:2%;width:46%;}}
+ .miku-preferences{border:1px solid var(--miku-edge,#b9e2e9);border-radius:16px;padding:15px;background:var(--miku-paper,#f5fcff);color:var(--miku-ink,#214b5d);font:13px/1.6 var(--miku-font,system-ui);}
+ .miku-preference-heading,.miku-preference-row{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+diff --git a/src/client.jsx b/src/client.jsx
+--- a/src/client.jsx
++++ b/src/client.jsx
+@@ -56,5 +56,5 @@ function mountPresentation(ctx){
+  const sessionIcons=createSessionIcons(localStorage),dockAlignment=createDockAlignment();
+  const readCurrent=()=>({...readSettings(localStorage),enabled:true});
+- let current=readCurrent(),disposeTokens,disposed=false,frame=0,welcome,companion,photo,photoSwitch,activeInput;
++ let current=readCurrent(),disposeTokens,disposed=false,frame=0,welcome,companion,companionLeft,photo,photoSwitch,activeInput;
+  const mark=(el,name)=>{if(!el)return;if(!marked.has(el))marked.set(el,new Map());const attrs=marked.get(el);if(!attrs.has(name))attrs.set(name,el.getAttribute(name));if(!el.hasAttribute(name))el.setAttribute(name,'');};
+  const welcomeMarkNames=new Set(['data-miku-hero-seat','data-miku-welcome-stack','data-miku-welcome-shell','data-miku-welcome-header','data-miku-editor-root','data-miku-stage-compact']);
+@@ -128,5 +128,8 @@ function mountPresentation(ctx){
+    fitStage(seat,editorRoot);
+   }else{clearSizing();restoreMarks(welcomeMarkNames);remove(welcome);welcome=undefined;remove(photo);photo=undefined;remove(photoSwitch);photoSwitch=undefined;}
+-  if(current.enabled&&center&&!isWelcome&&current.artwork&&current.companion&&document.querySelector('[data-slot="main.conversation"]')){if(!companion||!companion.isConnected){remove(companion);companion=img('chat','miku-chat-figure');owned.add(companion);center.prepend(companion);}}else{remove(companion);companion=undefined;}
++  if(current.enabled&&center&&!isWelcome&&current.artwork&&current.companion&&center.querySelector('[data-slot="main.conversation"]')){
++   if(companion?.parentElement!==center){remove(companion);companion=img('chat','miku-chat-figure');owned.add(companion);center.prepend(companion);}
++   if(companionLeft?.parentElement!==center){remove(companionLeft);companionLeft=img('chat-left','miku-chat-figure miku-chat-figure-left');owned.add(companionLeft);center.prepend(companionLeft);}
++  }else{remove(companion);remove(companionLeft);companion=undefined;companionLeft=undefined;}
+  }
+  function schedule(){if(!frame&&!disposed)frame=requestAnimationFrame(()=>{frame=0;sync();});}
+diff --git a/scripts/build.mjs b/scripts/build.mjs
+--- a/scripts/build.mjs
++++ b/scripts/build.mjs
+@@ -11,4 +11,5 @@ const source=process.env.EKKO_THEME_SOURCE || path.resolve(root,'../ekko-studio-
+ const originals={"wallpaper":"miku-wallpaper-v2.webp","hero-backdrop":"miku-hero-backdrop-v3.webp","hero-mobile":"miku-hero-backdrop-mobile-v3.webp","figure":"miku-hero-figure-v3.webp","figure-mobile":"miku-hero-figure-mobile-v3.webp","photo":"miku-polaroid-v2.webp","chat":"miku-hero-figure-v3.webp","mark":"sidebar-star.svg","badge":"miku-badge-v2.webp","exclusive":"miku-exclusive-v2.webp","task-card":"miku-task-card-v2.webp","wave":"miku-input-wave-v3.webp","corners":"composer-miku-corners.svg","crest":"composer-miku-crest.svg","heart":"heart.svg","sparkle":"star-four.svg","code":"code.svg","puzzle":"puzzle-piece.svg","clipboard":"clipboard-text.svg","wrench":"wrench.svg","close":"x.svg","photo-icon":"sidebar-picture.svg"};
+ Object.assign(originals,{corners:'composer-miku-corners.svg',crest:'composer-miku-crest.svg',trim:'@local/miku-starlight-trim-v1.webp',ribbon:'miku-bow-jewel-v1.webp'});
++originals['chat-left']='@local/chat-left.png';
+ for(const name of ['note','star','picture','shirt','heart','planet'])originals['sidebar-'+name]='sidebar-'+name+'.svg';
+ await mkdir(path.join(root,'assets/runtime'),{recursive:true});await mkdir(path.join(root,'lib'),{recursive:true});
+diff --git a/assets/manifest.json b/assets/manifest.json
+--- a/assets/manifest.json
++++ b/assets/manifest.json
+@@ -30,4 +30,5 @@
+   "sidebar-heart": "709152d65bfcbc86d6990e05857745e252ad5a8204170a04c97a62effbd43e6c.svg",
+   "sidebar-planet": "67f27c6310c51b227920f13d71e14e866d2ee8c6ccf0a6eec66451ac6423fe3d.svg",
+-  "sidebar-artwork": "54cf4c76d71760f7a2f7410f03e8d280b41377dc534e01a02df421a4dd363e66.png"
++  "sidebar-artwork": "54cf4c76d71760f7a2f7410f03e8d280b41377dc534e01a02df421a4dd363e66.png",
++  "chat-left": "beb0ad01be1a225c13f5d4bbd4016f62edc1339501532d14ea91bc3a52e040dd.png"
+ }
