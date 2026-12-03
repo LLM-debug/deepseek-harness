@@ -2,6 +2,12 @@
 
 English | [中文](README.zh.md)
 
+## Customized Windows desktop download
+
+**Personal.2 · Windows x64** · [Download ZIP](https://github.com/LLM-debug/deepseek-harness/releases/download/v0.2.2-rc.5-personal.2/DeepSeek-Harness-0.2.2-rc.5-Personal.2-win-x64.zip) · [Release notes](https://github.com/LLM-debug/deepseek-harness/releases/tag/v0.2.2-rc.5-personal.2)
+
+Extract the ZIP and open `Start DeepSeek Harness.cmd`.
+
 DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
 
 It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
